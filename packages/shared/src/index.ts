@@ -174,6 +174,7 @@ export const API = {
   INSTRUCTOR_LOGOUT: "/api/instructor/logout",
   QUIZZES: "/api/quizzes",
   QUIZZES_RELOAD: "/api/quizzes/reload",
+  QUIZZES_UPLOAD: "/api/quizzes/upload",
   QUIZ: "/api/quiz/:week",
   SESSION_CREATE: "/api/session",
   SESSION_START: "/api/session/:id/start",
@@ -298,7 +299,7 @@ export interface AccessInfo {
   qrCodeDataUrl: string;
   qrTargetUrl: string;
   presentationUrl?: string;
-  source: "tailscale" | "lan-fallback";
+  source: "configured" | "tailscale" | "lan-fallback";
   warning?: string;
   detectedAt: number;
 }

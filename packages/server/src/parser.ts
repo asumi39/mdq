@@ -366,7 +366,7 @@ function renderMarkdown(md: string): string {
   const renderer = new marked.Renderer();
   renderer.image = (href: string, title: string | null, text: string): string => {
     const src = escapeHtml(resolveMarkdownImageHref(href));
-    const alt = escapeHtml(text || "Quiz image");
+    const alt = escapeHtml(text || "测验图片");
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
     return `<img class="quiz-embedded-image" src="${src}" alt="${alt}"${titleAttr}>`;
   };

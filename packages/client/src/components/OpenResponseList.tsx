@@ -3,8 +3,8 @@ import type { OpenResponseEntry } from "@mdq/shared";
 
 export default function OpenResponseList({
   responses,
-  title = "Responses",
-  emptyLabel = "No responses yet.",
+  title = "作答内容",
+  emptyLabel = "暂无作答。",
 }: {
   responses: OpenResponseEntry[];
   title?: string;
@@ -38,7 +38,7 @@ export default function OpenResponseList({
               >
                 <div className="flex items-center gap-3 overflow-hidden text-xs text-zinc-500">
                   <span className="shrink-0 font-mono font-semibold text-zinc-300">{response.studentId}</span>
-                  <span className="truncate">{response.displayName || "Anonymous"}</span>
+                  <span className="truncate">{response.displayName || "匿名"}</span>
                 </div>
                 <p
                   className={`mt-2 text-sm leading-relaxed text-zinc-100 ${expanded ? "whitespace-pre-wrap break-words" : "truncate whitespace-nowrap"}`}

@@ -17,7 +17,7 @@ export default function InstructorLoginPrompt({
   title,
   description,
   submitLabel,
-  submittingLabel = "Signing in...",
+  submittingLabel = "正在登录...",
   onSuccess,
   backHref,
   backLabel,
@@ -38,7 +38,7 @@ export default function InstructorLoginPrompt({
       setPassword("");
       await onSuccess();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Login failed");
+      setError(e instanceof Error ? e.message : "登录失败");
     } finally {
       setSubmitting(false);
     }
@@ -53,7 +53,7 @@ export default function InstructorLoginPrompt({
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <label htmlFor="instructor-password" className="block text-sm font-medium text-zinc-300">
-          Password
+          密码
         </label>
         <input
           id="instructor-password"
@@ -80,7 +80,7 @@ export default function InstructorLoginPrompt({
         <div className="flex items-center justify-between text-sm">
           {backHref ? (
             <a href={backHref} className="text-zinc-400 hover:text-zinc-200">
-              {backLabel || "Back"}
+              {backLabel || "返回"}
             </a>
           ) : (
             <span />
@@ -88,7 +88,7 @@ export default function InstructorLoginPrompt({
 
           {secondaryHref ? (
             <a href={secondaryHref} className="text-zinc-400 hover:text-zinc-200">
-              {secondaryLabel || "More"}
+              {secondaryLabel || "更多"}
             </a>
           ) : null}
         </div>

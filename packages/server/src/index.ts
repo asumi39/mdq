@@ -197,10 +197,13 @@ async function onListening(): Promise<void> {
   console.log(`Instructor password: ${isInstructorAuthEnabled() ? "configured" : "not configured"}`);
   console.log(`Data directory: ${dataDir}`);
   console.log(`Quiz directory: ${quizDir}`);
+  if (runtimeConfig.publicUrl) {
+    console.log(`Public URL: ${runtimeConfig.publicUrl}`);
+  }
 
-  // Detect access info (Tailscale/LAN) on startup
+  // Detect access info (configured public URL, Tailscale, or LAN) on startup
   try {
-    const info = await detectAccessInfo(boundPort);
+    const info = await detectAccessInfo(boundPort, undefined, runtimeConfig.publicUrl);
     console.log(`Access URL: ${info.fullUrl} (source: ${info.source})`);
     if (info.shortUrl) {
       console.log(`Short URL: ${info.shortUrl}`);
@@ -209,7 +212,11 @@ async function onListening(): Promise<void> {
       console.warn(`Warning: ${info.warning}`);
     }
 
-    if (info.source === "tailscale") {
+    if (info.source === "configured") {
+      console.log(
+        `[mdq readiness] public_url_configured=true bound_port=${boundPort} public_url=${info.fullUrl}`,
+      );
+    } else if (info.source === "tailscale") {
       const readiness = inspectFunnelReadiness(info.fullUrl, boundPort);
       console.log(
         `[mdq readiness] funnel_ready=${readiness.ready} reason=${readiness.reason} bound_port=${boundPort} public_url=${info.fullUrl}`,

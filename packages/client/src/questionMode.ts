@@ -3,25 +3,25 @@ import type { QuestionType } from "@mdq/shared";
 export function getQuestionModeText(questionType: QuestionType, allowsMultiple: boolean): string {
   if (questionType === "poll") {
     return allowsMultiple
-      ? "Poll question. You can select multiple options. This does not affect your score."
-      : "Poll question. Select one option. This does not affect your score.";
+      ? "投票题。可选择多个选项，不计入成绩。"
+      : "投票题。请选择一个选项，不计入成绩。";
   }
 
   if (questionType === "open_response") {
-    return "Open response. Submit one written reply. This does not affect your score.";
+    return "开放作答题。提交一段文字回答，不计入成绩。";
   }
 
   return allowsMultiple
-    ? "You can select multiple answers"
-    : "Select only one answer";
+    ? "可选择多个答案"
+    : "只能选择一个答案";
 }
 
 export function getRevealActionLabel(questionType: QuestionType): string {
   if (questionType === "poll") {
-    return "Show Poll Results";
+    return "显示投票结果";
   }
   if (questionType === "open_response") {
-    return "Reveal Responses";
+    return "展示作答";
   }
-  return "Reveal Answer";
+  return "公布答案";
 }

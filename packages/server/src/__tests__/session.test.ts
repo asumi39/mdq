@@ -164,12 +164,12 @@ describe("Session Engine", () => {
       addParticipant(session, "S001", "sock1");
       expect(() =>
         addParticipant(session, "S001", "sock2", undefined, "wrong-token"),
-      ).toThrow(/already in use/);
+      ).toThrow(/已被使用/);
     });
 
     it("rejects duplicate studentId with no token", () => {
       addParticipant(session, "S001", "sock1");
-      expect(() => addParticipant(session, "S001", "sock2")).toThrow(/already in use/);
+      expect(() => addParticipant(session, "S001", "sock2")).toThrow(/已被使用/);
     });
 
     it("allows token-less reconnect when same client instance rejoins", () => {
@@ -196,7 +196,7 @@ describe("Session Engine", () => {
 
       expect(() =>
         addParticipant(session, "S001", "sock2", undefined, undefined, "client-b"),
-      ).toThrow(/already in use/);
+      ).toThrow(/已被使用/);
     });
   });
 
@@ -225,26 +225,26 @@ describe("Session Engine", () => {
     it("rejects duplicate submission", () => {
       recordSubmission(session, "S001", 0, ["B"]);
       expect(() => recordSubmission(session, "S001", 0, ["A"])).toThrow(
-        /Already submitted/,
+        /已经提交过答案/,
       );
     });
 
     it("rejects submission when not in QUESTION_OPEN", () => {
       transitionState(session, "QUESTION_CLOSED");
       expect(() => recordSubmission(session, "S001", 0, ["B"])).toThrow(
-        /QUESTION_OPEN/,
+        /开放时才能提交/,
       );
     });
 
     it("rejects submission for wrong question index", () => {
       expect(() => recordSubmission(session, "S001", 1, ["B"])).toThrow(
-        /Question index mismatch/,
+        /序号不匹配/,
       );
     });
 
     it("rejects submission from non-participant", () => {
       expect(() => recordSubmission(session, "S999", 0, ["B"])).toThrow(
-        /not a participant/,
+        /不在本次会话中/,
       );
     });
 
@@ -268,7 +268,7 @@ describe("Session Engine", () => {
     });
 
     it("rejects blank open response submissions", () => {
-      expect(() => recordSubmission(session, "S001", 0, { responseText: "   " })).toThrow(/required/i);
+      expect(() => recordSubmission(session, "S001", 0, { responseText: "   " })).toThrow(/必须提交作答内容/);
     });
   });
 

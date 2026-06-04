@@ -4,6 +4,7 @@ import type { QuestionState, RevealState } from "../hooks/useSocket";
 import {
   fetchQuizzes,
   reloadQuizzes,
+  uploadQuizFile,
   createSession,
   startSession,
   nextQuestion,
@@ -27,7 +28,7 @@ import { getQuestionModeText, getRevealActionLabel } from "../questionMode";
 
 type InstructorPhase = "setup" | "lobby" | "live" | "ended";
 const INSTRUCTOR_RESTORE_KEY = "mdquiz_instructor_session";
-const INSTRUCTOR_RESTORE_SUCCESS_NOTICE = "Resumed active session after refresh.";
+const INSTRUCTOR_RESTORE_SUCCESS_NOTICE = "已在刷新后恢复当前会话。";
 
 interface StoredInstructorRestore {
   sessionId: string;
@@ -65,6 +66,9 @@ export default function InstructorView() {
   const [selectedWeek, setSelectedWeek] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   // Session state
   const [sessionInfo, setSessionInfo] = useState<CreateSessionResponse | null>(null);
@@ -152,11 +156,11 @@ export default function InstructorView() {
       })
       .catch((error) => {
         clearInstructorRestore();
-        const message = error instanceof Error ? error.message : "Unable to resume previous session.";
-        if (/ended|not found|missing/i.test(message)) {
-          setRestoreNotice("Previous session is no longer active. Start a new session when ready.");
+        const message = error instanceof Error ? error.message : "无法恢复上一次会话。";
+        if (/ended|not found|missing|已结束|未找到|缺少/i.test(message)) {
+          setRestoreNotice("上一次会话已不可用。准备好后请开始新的会话。");
         } else {
-          setRestoreNotice("Unable to resume previous session. Start a new session when ready.");
+          setRestoreNotice("无法恢复上一次会话。准备好后请开始新的会话。");
         }
       })
       .finally(() => setLoading(false));
@@ -205,7 +209,7 @@ export default function InstructorView() {
         // Non-critical
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : "Failed to create session");
+      setErrorMsg(e instanceof Error ? e.message : "创建会话失败");
     } finally {
       setLoading(false);
     }
@@ -214,6 +218,7 @@ export default function InstructorView() {
   const handleReloadQuizzes = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    setUploadNotice(null);
     try {
       const result = await reloadQuizzes();
       setQuizzes(result.quizzes);
@@ -221,11 +226,32 @@ export default function InstructorView() {
         setSelectedWeek(result.quizzes[0].week);
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : "Failed to reload quizzes");
+      setErrorMsg(e instanceof Error ? e.message : "重新加载题目失败");
     } finally {
       setLoading(false);
     }
   }, [selectedWeek]);
+
+  const handleUploadQuiz = useCallback(async () => {
+    if (!uploadFile) return;
+    setLoading(true);
+    setErrorMsg(null);
+    setUploadNotice(null);
+    try {
+      const result = await uploadQuizFile(uploadFile);
+      setQuizzes(result.quizzes);
+      setSelectedWeek(result.week);
+      setUploadFile(null);
+      if (uploadInputRef.current) {
+        uploadInputRef.current.value = "";
+      }
+      setUploadNotice(`已上传 ${result.filename}，题库已更新。`);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "上传题目文件失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [uploadFile]);
 
   const handleAction = useCallback(
     async (action: () => Promise<unknown>, label: string) => {
@@ -237,7 +263,7 @@ export default function InstructorView() {
       try {
         await action();
       } catch (e) {
-        setErrorMsg(e instanceof Error ? e.message : `Failed to ${label}`);
+        setErrorMsg(e instanceof Error ? e.message : `操作失败：${label}`);
       } finally {
         setLoading(false);
       }
@@ -265,9 +291,9 @@ export default function InstructorView() {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-8 p-8">
         <a href="#/" className="absolute top-6 left-6 text-zinc-500 hover:text-zinc-300 text-sm">
-          &larr; Back
+          &larr; 返回
         </a>
-        <h1 className="text-3xl font-bold text-white">Start a Quiz Session</h1>
+        <h1 className="text-3xl font-bold text-white">开始课堂测验</h1>
 
         {errorMsg && (
           <div className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-xl max-w-md w-full text-center">
@@ -281,12 +307,50 @@ export default function InstructorView() {
           </div>
         )}
 
-        {quizzes.length === 0 ? (
-          <p className="text-zinc-400">No quizzes found. Add quiz markdown files to the data/quizzes directory.</p>
-        ) : (
-          <div className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-md space-y-6">
+          <div className="rounded-xl border border-zinc-700 bg-zinc-900/60 p-4 space-y-3">
             <div>
-              <label htmlFor="quiz-select" className="block text-zinc-400 text-sm mb-2 font-medium">Select Quiz</label>
+              <label htmlFor="quiz-upload" className="block text-zinc-300 text-sm mb-2 font-medium">
+                上传 Markdown 题目文件
+              </label>
+              <input
+                ref={uploadInputRef}
+                id="quiz-upload"
+                type="file"
+                accept=".md,text/markdown,text/plain"
+                disabled={loading}
+                onChange={(event) => {
+                  setUploadNotice(null);
+                  setErrorMsg(null);
+                  setUploadFile(event.target.files?.[0] ?? null);
+                }}
+                className="block w-full text-sm text-zinc-300 file:mr-4 file:rounded-lg file:border-0 file:bg-zinc-700 file:px-4 file:py-2 file:text-sm file:font-medium file:text-zinc-100 hover:file:bg-zinc-600 disabled:text-zinc-500"
+              />
+            </div>
+            <p className="text-xs text-zinc-500">
+              文件名需为 week01.md 或 week09-lab.md 这类格式；上传后会自动校验并刷新题库。
+            </p>
+            {uploadNotice && (
+              <div className="rounded-lg border border-emerald-700 bg-emerald-900/30 px-3 py-2 text-sm text-emerald-100">
+                {uploadNotice}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleUploadQuiz}
+              disabled={loading || !uploadFile}
+              className="w-full bg-zinc-800 hover:bg-zinc-700 disabled:bg-zinc-700 disabled:text-zinc-500 border border-zinc-700 text-zinc-200 font-medium py-3 rounded-xl transition-colors"
+            >
+              {loading ? "正在上传..." : "上传题目文件"}
+            </button>
+          </div>
+
+          {quizzes.length === 0 ? (
+            <p className="text-zinc-400 text-center">未找到题目文件。可以在这里上传 Markdown 题目文件。</p>
+          ) : (
+            <>
+            <div>
+              <label htmlFor="quiz-select" className="block text-zinc-400 text-sm mb-2 font-medium">选择测验</label>
               <select
                 id="quiz-select"
                 value={selectedWeek}
@@ -295,7 +359,7 @@ export default function InstructorView() {
               >
                 {quizzes.map((q) => (
                   <option key={q.week} value={q.week}>
-                    {q.title}{/\d+\s*question/i.test(q.title) ? "" : ` (${q.questionCount} questions)`}
+                    {q.title}{/\d+\s*question/i.test(q.title) ? "" : `（${q.questionCount} 题）`}
                   </option>
                 ))}
               </select>
@@ -305,17 +369,18 @@ export default function InstructorView() {
               disabled={loading}
               className="w-full bg-zinc-800 hover:bg-zinc-700 disabled:bg-zinc-700 disabled:text-zinc-500 border border-zinc-700 text-zinc-200 font-medium py-3 rounded-xl transition-colors"
             >
-              {loading ? "Reloading..." : "Reload Quiz Files"}
+              {loading ? "正在重新加载..." : "重新加载题目文件"}
             </button>
             <button
               onClick={handleCreateSession}
               disabled={loading || !selectedWeek}
               className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-700 disabled:text-zinc-500 text-white font-semibold py-4 rounded-xl transition-colors text-lg"
             >
-              {loading ? "Creating..." : "Create Session"}
+              {loading ? "正在创建..." : "创建会话"}
             </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
     );
   }
@@ -328,9 +393,9 @@ export default function InstructorView() {
           onClick={handleBackToSetup}
           className="absolute top-6 left-6 text-zinc-500 hover:text-zinc-300 text-sm"
         >
-          &larr; Back to Setup
+          &larr; 返回设置
         </button>
-        <h1 className="text-2xl font-bold text-white">Waiting for Students</h1>
+        <h1 className="text-2xl font-bold text-white">等待学生加入</h1>
 
         {/* QR + Join Info */}
         {accessInfo && sessionInfo && (
@@ -344,7 +409,7 @@ export default function InstructorView() {
         )}
         {!accessInfo && sessionInfo && (
           <div className="text-center">
-            <p className="text-zinc-400 text-sm mb-1">Session Code</p>
+            <p className="text-zinc-400 text-sm mb-1">会话码</p>
             <p className="text-5xl font-mono font-bold text-white tracking-[0.2em]">
               {sessionInfo.sessionCode}
             </p>
@@ -356,7 +421,7 @@ export default function InstructorView() {
           <span className="text-5xl font-bold text-white tabular-nums">
             {sock.participants?.count ?? 0}
           </span>
-          <span className="text-zinc-400 text-lg ml-2">students joined</span>
+          <span className="text-zinc-400 text-lg ml-2">位学生已加入</span>
         </div>
 
         {/* Participant list */}
@@ -388,11 +453,11 @@ export default function InstructorView() {
         )}
 
         <button
-          onClick={() => handleAction(() => startSession(sid), "start")}
+          onClick={() => handleAction(() => startSession(sid), "开始")}
           disabled={loading}
           className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-700 text-white font-semibold py-4 px-12 rounded-xl transition-colors text-xl"
         >
-          {loading ? "Starting..." : "Start Quiz"}
+          {loading ? "正在开始..." : "开始测验"}
         </button>
       </div>
     );
@@ -402,10 +467,10 @@ export default function InstructorView() {
   if (phase === "ended") {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-8 p-8">
-        <h1 className="text-3xl font-bold text-white">Session Ended</h1>
+        <h1 className="text-3xl font-bold text-white">会话已结束</h1>
         {quizLabel && (
           <h2 className="text-xl font-semibold text-zinc-300 text-center">
-            Leaderboard for {quizLabel.toUpperCase()}
+            {quizLabel.toUpperCase()} 排行榜
           </h2>
         )}
         <Leaderboard
@@ -417,7 +482,7 @@ export default function InstructorView() {
           href="#/"
           className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
         >
-          Back to Home
+          返回首页
         </a>
       </div>
     );
@@ -552,15 +617,15 @@ function LiveView({
           {/* Answered count */}
           {sock.answerCount && (state === "QUESTION_OPEN" || state === "QUESTION_CLOSED") && (
             <span className="text-zinc-400 font-mono tabular-nums">
-              {sock.answerCount.submitted}/{sock.answerCount.total} answered
+              已答 {sock.answerCount.submitted}/{sock.answerCount.total}
             </span>
           )}
           <span className="text-zinc-500 tabular-nums">
-            {sock.participants?.count ?? 0} online
+            在线 {sock.participants?.count ?? 0}
           </span>
           {isReviewing && reviewQuestionIndex !== null && (
             <span className="text-amber-300 text-sm font-medium">
-              Reviewing Q{reviewQuestionIndex + 1} (students stay on live state)
+              正在回看第 {reviewQuestionIndex + 1} 题（学生端保持当前状态）
             </span>
           )}
         </div>
@@ -570,7 +635,7 @@ function LiveView({
       <div className="flex-1 flex flex-col items-center justify-center gap-8 max-w-4xl mx-auto w-full">
         {nextQuestionHeading && (
           <div className="w-full max-w-3xl rounded-2xl border border-sky-500/30 bg-sky-500/10 px-5 py-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/80">Next up</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/80">下一题</p>
             <p className="mt-2 text-lg text-sky-50">{nextQuestionHeading}</p>
           </div>
         )}
@@ -587,10 +652,10 @@ function LiveView({
               />
             )}
             {state === "QUESTION_CLOSED" && !isReviewing && (
-              <div className="text-amber-400 text-2xl font-bold">Time's up</div>
+              <div className="text-amber-400 text-2xl font-bold">时间到</div>
             )}
             {isReviewing && (
-              <div className="text-amber-300 text-lg font-semibold">Review Mode</div>
+              <div className="text-amber-300 text-lg font-semibold">回看模式</div>
             )}
 
             {/* Question text */}
@@ -606,7 +671,7 @@ function LiveView({
             {displayQuestion.questionType === "open_response" ? (
               <OpenResponseList
                 responses={liveOpenResponses}
-                title={state === "QUESTION_CLOSED" ? "Submitted Responses" : "Live Responses"}
+                title={state === "QUESTION_CLOSED" ? "已提交作答" : "实时作答"}
               />
             ) : (
               (() => {
@@ -657,7 +722,7 @@ function LiveView({
             />
 
             {displayQuestion.questionType === "open_response" ? (
-              <OpenResponseList responses={revealOpenResponses} title="Responses" emptyLabel="No responses were submitted." />
+              <OpenResponseList responses={revealOpenResponses} title="作答内容" emptyLabel="没有提交的作答。" />
             ) : showDetailedRevealChoices && (() => {
               const dist = displayReveal.distribution;
               const maxCount = Math.max(1, ...Object.values(dist));
@@ -720,7 +785,7 @@ function LiveView({
 
             {displayReveal.explanation && (
               <div className="bg-emerald-900/30 border border-emerald-700/50 rounded-xl p-6 max-w-2xl w-full">
-                <h3 className="text-emerald-400 font-semibold mb-2">Explanation</h3>
+                <h3 className="text-emerald-400 font-semibold mb-2">解析</h3>
                 <p className="text-emerald-100 text-lg leading-relaxed">{displayReveal.explanation}</p>
               </div>
             )}
@@ -731,7 +796,7 @@ function LiveView({
         {state === "LEADERBOARD" && !isReviewing && (
           <div className="w-full">
             <h2 className="text-2xl font-bold text-white text-center mb-6">
-              {quizLabel ? `Leaderboard for ${quizLabel.toUpperCase()}` : "Leaderboard"}
+              {quizLabel ? `${quizLabel.toUpperCase()} 排行榜` : "排行榜"}
             </h2>
             <Leaderboard
               entries={sock.leaderboard}
@@ -763,7 +828,7 @@ function LiveView({
               onClick={() => setReviewQuestionIndex(latestPriorReveal)}
               className="bg-zinc-700 hover:bg-zinc-600 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Review Previous
+              回看上一题
             </button>
           )}
           {isReviewing && reviewQuestionIndex !== null && (
@@ -775,7 +840,7 @@ function LiveView({
               disabled={availableRevealIndices.findIndex((v) => v === reviewQuestionIndex) <= 0}
               className="bg-zinc-700 hover:bg-zinc-600 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Prev Review
+              上一题
             </button>
           )}
           {isReviewing && reviewQuestionIndex !== null && (
@@ -787,7 +852,7 @@ function LiveView({
               disabled={availableRevealIndices.findIndex((v) => v === reviewQuestionIndex) >= availableRevealIndices.length - 1}
               className="bg-zinc-700 hover:bg-zinc-600 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Next Review
+              下一题
             </button>
           )}
           {isReviewing && (
@@ -795,21 +860,21 @@ function LiveView({
               onClick={() => setReviewQuestionIndex(null)}
               className="bg-zinc-700 hover:bg-zinc-600 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Back to Live
+              返回现场
             </button>
           )}
           {!isReviewing && canClose && (
             <button
-              onClick={() => onAction(() => closeQuestion(sessionId), "close")}
+              onClick={() => onAction(() => closeQuestion(sessionId), "关闭题目")}
               disabled={loading}
               className="bg-amber-600 hover:bg-amber-500 disabled:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Close Question
+              关闭本题
             </button>
           )}
           {!isReviewing && canReveal && (
             <button
-              onClick={() => onAction(() => revealAnswer(sessionId), "reveal")}
+              onClick={() => onAction(() => revealAnswer(sessionId), "公布结果")}
               disabled={loading}
               className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
@@ -818,20 +883,20 @@ function LiveView({
           )}
           {!isReviewing && canNext && (
             <button
-              onClick={() => onAction(() => nextQuestion(sessionId), "next")}
+              onClick={() => onAction(() => nextQuestion(sessionId), "下一题")}
               disabled={loading}
               className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Next Question
+              下一题
             </button>
           )}
           {!isReviewing && canShowLeaderboard && (
             <button
-              onClick={() => onAction(() => showLeaderboard(sessionId), "leaderboard")}
+              onClick={() => onAction(() => showLeaderboard(sessionId), "排行榜")}
               disabled={loading}
               className="bg-purple-600 hover:bg-purple-500 disabled:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Show Leaderboard
+              显示排行榜
             </button>
           )}
           {!isReviewing && state === "LEADERBOARD" && (
@@ -841,21 +906,21 @@ function LiveView({
                   setReviewQuestionIndex(liveQuestionIndex);
                   return;
                 }
-                onAction(() => hideLeaderboard(sessionId), "resume");
+                onAction(() => hideLeaderboard(sessionId), "继续测验");
               }}
               disabled={loading}
               className="bg-zinc-700 hover:bg-zinc-600 disabled:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              Back to Quiz
+              返回测验
             </button>
           )}
           {!isReviewing && state === "LEADERBOARD" && (
             <button
-              onClick={() => onAction(() => endSession(sessionId), "end")}
+              onClick={() => onAction(() => endSession(sessionId), "结束会话")}
               disabled={loading}
               className="bg-red-600 hover:bg-red-500 disabled:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors"
             >
-              End Session
+              结束会话
             </button>
           )}
         </div>
@@ -866,13 +931,13 @@ function LiveView({
           {accessInfo.qrCodeDataUrl && (
             <img
               src={accessInfo.qrCodeDataUrl}
-              alt="Join QR"
+              alt="加入二维码"
               className="w-full h-auto rounded-lg"
             />
           )}
-          <p className="text-[11px] text-zinc-500 mt-2 uppercase tracking-wide">Session Code</p>
+          <p className="text-[11px] text-zinc-500 mt-2 uppercase tracking-wide">会话码</p>
           <p className="font-mono text-xl font-bold tracking-[0.12em]">{sessionCode}</p>
-          <p className="text-[11px] text-zinc-500 mt-1">{sock.participants?.count ?? 0} online</p>
+          <p className="text-[11px] text-zinc-500 mt-1">在线 {sock.participants?.count ?? 0}</p>
           {accessInfo.presentationUrl && (
             <a
               href={accessInfo.presentationUrl}
@@ -880,7 +945,7 @@ function LiveView({
               rel="noopener noreferrer"
               className="mt-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-indigo-600 hover:text-indigo-500"
             >
-              Presentation view
+              演示视图
             </a>
           )}
         </div>

@@ -215,6 +215,22 @@ describe("generateQrDataUrl", () => {
 });
 
 describe("detectAccessInfo", () => {
+  it("uses configured public URL before automatic detection", async () => {
+    const mockProvider: ShortUrlProvider = {
+      name: "mock",
+      generate: async () => "https://short.url/mdq",
+    };
+
+    const info = await detectAccessInfo(2081, [mockProvider], "https://mdq.phuyu.cloud/");
+
+    expect(mockExecSync).not.toHaveBeenCalled();
+    expect(info.source).toBe("configured");
+    expect(info.fullUrl).toBe("https://mdq.phuyu.cloud");
+    expect(info.shortUrl).toBe("https://short.url/mdq");
+    expect(info.qrTargetUrl).toBe("https://mdq.phuyu.cloud");
+    expect(info.warning).toBeUndefined();
+  });
+
   it("returns tailscale source when tailscale is available", async () => {
     mockExecSync.mockReturnValue(
       JSON.stringify({ Self: { DNSName: "quiz-host.tailnet.ts.net." } }),
@@ -251,7 +267,7 @@ describe("detectAccessInfo", () => {
     expect(info.shortUrl).toBe("");
     expect(info.qrTargetUrl).toBe(info.fullUrl);
     expect(info.warning).toBeDefined();
-    expect(info.warning).toContain("Tailscale unavailable");
+    expect(info.warning).toContain("Tailscale 不可用");
   });
 
   it("caches access info after detection", async () => {

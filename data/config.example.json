@@ -3,5 +3,6 @@
   "portFallbacks": 10,
   "quizDir": "./quizzes",
   "instanceId": "classroom-imac",
-  "theme": "dark"
+  "theme": "dark",
+  "publicUrl": "https://quiz.example.edu"
 }

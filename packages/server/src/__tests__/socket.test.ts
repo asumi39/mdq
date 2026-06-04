@@ -132,7 +132,7 @@ describe("Socket.IO Integration", () => {
       client.emit(SocketEvents.STUDENT_JOIN, { studentId: "" });
 
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("required");
+      expect(rejected.reason).toContain("请输入学号");
 
       client.disconnect();
     });
@@ -163,7 +163,7 @@ describe("Socket.IO Integration", () => {
         sessionToken: "wrong-token",
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("already in use");
+      expect(rejected.reason).toContain("已被使用");
 
       client1.disconnect();
       client2.disconnect();
@@ -249,7 +249,7 @@ describe("Socket.IO Integration", () => {
       );
       client.connect();
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("Session not found");
+      expect(rejected.reason).toContain("未找到会话");
       client.disconnect();
     });
 
@@ -266,7 +266,7 @@ describe("Socket.IO Integration", () => {
       );
       client.connect();
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("ended");
+      expect(rejected.reason).toContain("已结束");
       client.disconnect();
     });
   });
@@ -332,7 +332,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: ["A"],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("Already submitted");
+      expect(rejected.reason).toContain("已经提交过答案");
     });
 
     it("rejects submission when question is closed", async () => {
@@ -348,7 +348,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: ["B"],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("QUESTION_OPEN");
+      expect(rejected.reason).toContain("开放时才能提交");
     });
 
     it("rejects submission for wrong question index", async () => {
@@ -361,7 +361,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: ["B"],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("mismatch");
+      expect(rejected.reason).toContain("序号不匹配");
     });
 
     it("rejects multiple selections for single-select questions", async () => {
@@ -374,7 +374,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: ["A", "B"],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("one answer only");
+      expect(rejected.reason).toContain("只能选择一个答案");
     });
 
     it("accepts open response text, rejects blank input, and allows resubmission before close", async () => {
@@ -415,7 +415,7 @@ describe("Socket.IO Integration", () => {
         responseText: "   ",
       });
       const blankRejected = await blankRejectedPromise;
-      expect(blankRejected.reason).toContain("cannot be blank");
+      expect(blankRejected.reason).toContain("不能为空");
 
       const acceptedPromise = waitForEvent<{ questionIndex: number }>(openClient, SocketEvents.ANSWER_ACCEPTED);
       openClient.emit(SocketEvents.ANSWER_SUBMIT, {
@@ -554,7 +554,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: ["A"],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("Already submitted");
+      expect(rejected.reason).toContain("已经提交过答案");
 
       clearSessionTimers(session.sessionId);
       client2.disconnect();
@@ -599,7 +599,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: ["B"],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("QUESTION_OPEN");
+      expect(rejected.reason).toContain("开放时才能提交");
 
       clearSessionTimers(session.sessionId);
       client.disconnect();
@@ -789,7 +789,7 @@ describe("Socket.IO Integration", () => {
         selectedOptions: [],
       });
       const rejected = await rejectedPromise;
-      expect(rejected.reason).toContain("option");
+      expect(rejected.reason).toContain("选项");
 
       clearSessionTimers(session.sessionId);
       client.disconnect();
@@ -1433,7 +1433,7 @@ describe("Socket.IO Integration", () => {
 
         unauthInstructor.connect();
         const rejected = await rejectedPromise;
-        expect(rejected.reason).toContain("login required");
+        expect(rejected.reason).toContain("需要教师登录");
         unauthInstructor.disconnect();
 
         const authInstructor = ioClient(authBaseUrl, {
@@ -1493,7 +1493,7 @@ describe("Socket.IO Integration", () => {
 
         unauthPresentation.connect();
         const rejected = await rejectedPromise;
-        expect(rejected.reason).toContain("login required");
+        expect(rejected.reason).toContain("需要教师登录");
         unauthPresentation.disconnect();
 
         const authPresentation = ioClient(authBaseUrl, {

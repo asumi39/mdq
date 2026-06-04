@@ -43,7 +43,7 @@ export interface AppOptions {
 export function createApp(quizDirOrOpts?: string | AppOptions) {
   const app = express();
   app.use(cors());
-  app.use(express.json());
+  app.use(express.json({ limit: "2mb" }));
   function requireInstructorAuth(req: express.Request, res: express.Response, next: express.NextFunction): void {
     if (!isInstructorAuthEnabled()) {
       next();
@@ -52,7 +52,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
 
     const sessionToken = getInstructorSessionFromCookie(req.header("cookie"));
     if (!sessionToken || !hasValidInstructorSession(sessionToken)) {
-      res.status(401).json({ error: "Instructor login required" });
+      res.status(401).json({ error: "需要教师登录" });
       return;
     }
 
@@ -94,6 +94,8 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
   // ── Quiz store ──────────────────────────────
   const quizzes = new Map<string, Quiz>();
   let quizValidationErrors: ReturnType<typeof parseQuizMarkdown>["errors"] = [];
+  const safeQuizFilenamePattern = /^week\d+(?:-[a-z0-9]+)*\.md$/i;
+  const maxQuizUploadBytes = 1024 * 1024;
 
   function getQuestionHeadings(quiz: Quiz): string[] {
     return quiz.questions.map((question) => (
@@ -101,44 +103,67 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
     ));
   }
 
+  function getQuizSummaries() {
+    return [...quizzes.values()].map((q) => ({
+      week: q.week,
+      title: q.title,
+      questionCount: q.questions.length,
+    }));
+  }
+
+  function normalizeQuizUploadFilename(rawFilename: unknown): string | null {
+    if (typeof rawFilename !== "string") {
+      return null;
+    }
+    const trimmed = rawFilename.trim();
+    if (!trimmed) {
+      return null;
+    }
+    const basename = path.basename(trimmed);
+    if (basename !== trimmed || !safeQuizFilenamePattern.test(basename)) {
+      return null;
+    }
+    return basename.toLowerCase();
+  }
+
   function describeQuizValidationDetail(detail: string): string {
     if (detail.startsWith("No answer options found")) {
-      return "This question has no answer choices, so MDQ cannot run it safely as a quiz question.";
+      return "这道题没有答案选项，MDQ 无法安全地把它作为测验题运行。";
     }
     if (detail.startsWith("Missing correct answer line")) {
-      return "This question does not say which answer is correct.";
+      return "这道题没有标明正确答案。";
     }
     if (detail.includes("must not define correct answers")) {
-      return "This open-ended or poll question still has a marked correct answer.";
+      return "这道开放作答题或投票题仍然标记了正确答案。";
     }
     if (detail.includes("must not define answer options")) {
-      return "This open-ended question still has multiple-choice answer options.";
+      return "这道开放作答题仍然写了选择题选项。";
     }
     if (detail.includes("must not use multi_select")) {
-      return "This open-ended question is using a multiple-choice setting that does not apply here.";
+      return "这道开放作答题使用了不适用的多选设置。";
     }
     if (detail.startsWith("Unsupported question_type")) {
-      return "This question uses a question type that MDQ does not support.";
+      return "这道题使用了 MDQ 不支持的题型。";
     }
     if (detail.startsWith("Correct answer")) {
-      return "This question points to an answer choice that does not exist.";
+      return "这道题的正确答案指向了不存在的选项。";
     }
-    return "This quiz question has a formatting problem that needs to be fixed before class.";
+    return "这道题的格式有问题，上课前需要修正。";
   }
 
   function buildQuizValidationMessage(errors: ReturnType<typeof parseQuizMarkdown>["errors"]): string {
     const [firstError, ...rest] = errors;
     if (!firstError) {
-      return "We couldn't load the quiz because a quiz file needs fixing.";
+      return "无法加载测验：题目文件需要修正。";
     }
 
     const location = `${firstError.sourceFile}:${firstError.lineNumber ?? 1}`;
     const extraCount = rest.length;
     const extraSuffix = extraCount > 0
-      ? ` There ${extraCount === 1 ? "is 1 more issue" : `are ${extraCount} more issues`} after that.`
+      ? ` 后面还有 ${extraCount} 个问题。`
       : "";
 
-    return `We couldn't load the quiz because ${location} needs attention. ${describeQuizValidationDetail(firstError.detail)} Fix the markdown file and reload quizzes before starting a session.${extraSuffix}`;
+    return `无法加载测验：${location} 需要处理。${describeQuizValidationDetail(firstError.detail)} 请修正 Markdown 文件并重新加载题目后再开始会话。${extraSuffix}`;
   }
 
   function getQuizValidationMessage(): string | null {
@@ -228,7 +253,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
       qrCodeDataUrl: "",
       qrTargetUrl: baseUrl,
       source: "lan-fallback" as const,
-      warning: "Access info not yet detected. Server may still be starting.",
+      warning: "尚未检测到访问地址，服务器可能仍在启动。",
       detectedAt: Date.now(),
     };
 
@@ -296,11 +321,11 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
 
   app.post(API.INSTRUCTOR_LOGIN, (req, res) => {
     if (!isInstructorAuthEnabled()) {
-      return res.status(400).json({ error: "Instructor password is not configured" });
+      return res.status(400).json({ error: "未配置教师密码" });
     }
     const password = typeof req.body?.password === "string" ? req.body.password : "";
     if (!verifyInstructorPassword(password)) {
-      return res.status(401).json({ error: "Invalid instructor password" });
+      return res.status(401).json({ error: "教师密码不正确" });
     }
 
     const token = createInstructorSession();
@@ -332,17 +357,12 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
     if (validationMessage) {
       return res.status(409).json({ error: validationMessage });
     }
-    const list = [...quizzes.values()].map((q) => ({
-      week: q.week,
-      title: q.title,
-      questionCount: q.questions.length,
-    }));
-    res.json(list);
+    res.json(getQuizSummaries());
   });
 
   app.post(API.QUIZZES_RELOAD, requireInstructorAuth, (_req, res) => {
     if (!quizDir) {
-      return res.status(400).json({ error: "Quiz directory is not configured" });
+      return res.status(400).json({ error: "未配置题目目录" });
     }
     try {
       const loaded = loadQuizzesFromDir(quizDir);
@@ -350,14 +370,55 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
       if (validationMessage) {
         return res.status(409).json({ error: validationMessage });
       }
-      const list = [...quizzes.values()].map((q) => ({
-        week: q.week,
-        title: q.title,
-        questionCount: q.questions.length,
-      }));
-      return res.json({ loaded, quizzes: list });
+      return res.json({ loaded, quizzes: getQuizSummaries() });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Failed to reload quizzes";
+      const message = e instanceof Error ? e.message : "重新加载题目失败";
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.post(API.QUIZZES_UPLOAD, requireInstructorAuth, (req, res) => {
+    if (!quizDir) {
+      return res.status(400).json({ error: "未配置题目目录" });
+    }
+
+    const filename = normalizeQuizUploadFilename(req.body?.filename);
+    if (!filename) {
+      return res.status(400).json({ error: "文件名必须形如 week01.md 或 week09-lab.md" });
+    }
+
+    const content = typeof req.body?.content === "string" ? req.body.content : "";
+    if (!content.trim()) {
+      return res.status(400).json({ error: "题目文件内容不能为空" });
+    }
+    if (Buffer.byteLength(content, "utf-8") > maxQuizUploadBytes) {
+      return res.status(413).json({ error: "题目文件不能超过 1 MB" });
+    }
+
+    const parsed = parseQuizMarkdown(content, filename);
+    if (parsed.errors.length > 0) {
+      return res.status(400).json({ error: buildQuizValidationMessage(parsed.errors) });
+    }
+    if (!parsed.quiz) {
+      return res.status(400).json({ error: "题目文件中未找到可用题目" });
+    }
+
+    try {
+      fs.mkdirSync(quizDir, { recursive: true });
+      fs.writeFileSync(path.join(quizDir, filename), content, "utf-8");
+      const loaded = loadQuizzesFromDir(quizDir);
+      const validationMessage = getQuizValidationMessage();
+      if (validationMessage) {
+        return res.status(409).json({ error: validationMessage });
+      }
+      return res.status(201).json({
+        filename,
+        week: parsed.quiz.week,
+        loaded,
+        quizzes: getQuizSummaries(),
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "上传题目文件失败";
       return res.status(500).json({ error: message });
     }
   });
@@ -365,7 +426,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
   app.get(API.QUIZ, (req, res) => {
     const quiz = quizzes.get(req.params.week);
     if (!quiz) {
-      return res.status(404).json({ error: `Quiz not found: ${req.params.week}` });
+      return res.status(404).json({ error: `未找到测验：${req.params.week}` });
     }
     res.json({
       week: quiz.week,
@@ -382,11 +443,11 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
     }
     const { week, mode = "open" } = req.body;
     if (!week) {
-      return res.status(400).json({ error: "Missing required field: week" });
+      return res.status(400).json({ error: "缺少必填字段：week" });
     }
     const quiz = quizzes.get(week);
     if (!quiz) {
-      return res.status(404).json({ error: `Quiz not found: ${week}` });
+      return res.status(404).json({ error: `未找到测验：${week}` });
     }
     const session = createSession(week, mode);
     storeSession(session);
@@ -404,7 +465,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
     const normalizedCode = (req.params.code || "").trim().toUpperCase();
     const session = getSessionByCode(normalizedCode);
     if (!session) {
-      return res.status(404).json({ error: "Session not found for that code" });
+      return res.status(404).json({ error: "未找到对应会话，请检查会话码" });
     }
     res.json({
       sessionId: session.sessionId,
@@ -417,12 +478,12 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
   app.get(API.SESSION_STATE_RESTORE, requireInstructorAuth, (req, res) => {
     withSession(req, res, (session) => {
       if (session.state === "ENDED") {
-        return res.status(410).json({ error: "Session has ended" });
+        return res.status(410).json({ error: "会话已结束" });
       }
 
       const quiz = getQuizForSession(session.week);
       if (!quiz) {
-        return res.status(500).json({ error: "Quiz data not found" });
+        return res.status(500).json({ error: "未找到测验数据" });
       }
 
       return res.json({
@@ -445,7 +506,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
   ) {
     const session = getSession(req.params.id);
     if (!session) {
-      return res.status(404).json({ error: "Session not found" });
+      return res.status(404).json({ error: "未找到会话" });
     }
     callback(session);
   }
@@ -473,11 +534,11 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
     withSession(req, res, (session) => {
       const quiz = getQuizForSession(session.week);
       if (!quiz) {
-        return res.status(500).json({ error: "Quiz data not found" });
+        return res.status(500).json({ error: "未找到测验数据" });
       }
       const nextIndex = session.currentQuestionIndex + 1;
       if (nextIndex >= quiz.questions.length) {
-        return res.status(400).json({ error: "No more questions" });
+        return res.status(400).json({ error: "没有更多题目" });
       }
       try {
         transitionState(session, "QUESTION_OPEN");
@@ -610,7 +671,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
       try {
         const quiz = getQuizForSession(session.week);
         if (!quiz) {
-          return res.status(500).json({ error: "Quiz data not found" });
+          return res.status(500).json({ error: "未找到测验数据" });
         }
 
         const isLastQuestion = session.currentQuestionIndex >= quiz.questions.length - 1;
@@ -639,7 +700,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
     withSession(req, res, (session) => {
       const quiz = getQuizForSession(session.week);
       if (!quiz) {
-        return res.status(500).json({ error: "Quiz data not found" });
+        return res.status(500).json({ error: "未找到测验数据" });
       }
       const correctAnswersMap = buildScoredCorrectAnswersMap(quiz);
       const entries = computeLeaderboard(session, correctAnswersMap);
@@ -674,7 +735,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
         qrCodeDataUrl: "",
         qrTargetUrl: fallbackBase,
         source: "lan-fallback",
-        warning: "Access info not yet detected. Server may still be starting.",
+        warning: "尚未检测到访问地址，服务器可能仍在启动。",
         detectedAt: Date.now(),
       });
     }
@@ -683,7 +744,7 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
   app.get(API.SESSION_ACCESS_INFO, requireInstructorAuth, async (req, res) => {
     const session = getSession(req.params.id);
     if (!session) {
-      return res.status(404).json({ error: "Session not found" });
+      return res.status(404).json({ error: "未找到会话" });
     }
 
     const fallbackBase = getRequestBaseUrl(req);
@@ -693,15 +754,15 @@ export function createApp(quizDirOrOpts?: string | AppOptions) {
   app.get(API.SESSION_PRESENTATION, requireInstructorAuth, async (req, res) => {
     const session = getSession(req.params.id);
     if (!session) {
-      return res.status(404).json({ error: "Session not found" });
+      return res.status(404).json({ error: "未找到会话" });
     }
     if (session.state === "ENDED") {
-      return res.status(410).json({ error: "Session has ended" });
+      return res.status(410).json({ error: "会话已结束" });
     }
 
     const quiz = getQuizForSession(session.week);
     if (!quiz) {
-      return res.status(500).json({ error: "Quiz data not found" });
+      return res.status(500).json({ error: "未找到测验数据" });
     }
 
     const fallbackBase = getRequestBaseUrl(req);

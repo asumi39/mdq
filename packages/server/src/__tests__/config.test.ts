@@ -21,6 +21,7 @@ describe("loadRuntimeConfig", () => {
     expect(config.quizDir).toBe(path.join(root, "data", "quizzes"));
     expect(config.instanceId).toBe("");
     expect(config.theme).toBe("dark");
+    expect(config.publicUrl).toBe("");
   });
 
   it("loads runtime overrides from data/config.json", () => {
@@ -33,6 +34,7 @@ describe("loadRuntimeConfig", () => {
         quizDir: "./alt-quizzes",
         instanceId: "room-a",
         theme: "light",
+        publicUrl: "https://quiz.example.test/",
       }),
     );
 
@@ -44,13 +46,21 @@ describe("loadRuntimeConfig", () => {
     expect(config.quizDir).toBe(path.join(root, "data", "alt-quizzes"));
     expect(config.instanceId).toBe("room-a");
     expect(config.theme).toBe("light");
+    expect(config.publicUrl).toBe("https://quiz.example.test");
   });
 
   it("lets environment variables override file config", () => {
     const root = createRoot();
     fs.writeFileSync(
       path.join(root, "data", "config.json"),
-      JSON.stringify({ port: 3100, portFallbacks: 4, quizDir: "./alt-quizzes", instanceId: "room-a", theme: "light" }),
+      JSON.stringify({
+        port: 3100,
+        portFallbacks: 4,
+        quizDir: "./alt-quizzes",
+        instanceId: "room-a",
+        theme: "light",
+        publicUrl: "https://quiz-a.example.test",
+      }),
     );
 
     const config = loadRuntimeConfig({
@@ -61,6 +71,7 @@ describe("loadRuntimeConfig", () => {
         QUIZ_DIR: path.join(root, "custom-quizzes"),
         MDQ_INSTANCE_ID: "room-b",
         MDQ_THEME: "dark",
+        MDQ_PUBLIC_URL: "https://quiz-b.example.test/",
       },
     });
 
@@ -69,5 +80,6 @@ describe("loadRuntimeConfig", () => {
     expect(config.quizDir).toBe(path.join(root, "custom-quizzes"));
     expect(config.instanceId).toBe("room-b");
     expect(config.theme).toBe("dark");
+    expect(config.publicUrl).toBe("https://quiz-b.example.test");
   });
 });

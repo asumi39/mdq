@@ -407,7 +407,7 @@ describe("E2E Lifecycle: Full Quiz Session", () => {
       await connectStudent(baseUrl, sessionId, "STU004", "Late Dave");
       fail("Should have rejected late join");
     } catch (e) {
-      expect((e as Error).message).toContain("ended");
+      expect((e as Error).message).toContain("已结束");
     }
 
     // Clean up
@@ -496,7 +496,7 @@ describe("E2E Lifecycle: Full Quiz Session", () => {
       selectedOptions: ["B"],
     });
     const rejected = await rejectPromise;
-    expect(rejected.reason).toContain("QUESTION_OPEN");
+    expect(rejected.reason).toContain("开放时才能提交");
 
     socket.disconnect();
   }, 10000);
@@ -530,7 +530,7 @@ describe("E2E Lifecycle: Full Quiz Session", () => {
       selectedOptions: ["A"],
     });
     const rej = await rp;
-    expect(rej.reason).toContain("Already submitted");
+    expect(rej.reason).toContain("已经提交过答案");
 
     socket.disconnect();
   }, 10000);

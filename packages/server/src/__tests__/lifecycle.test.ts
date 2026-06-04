@@ -195,7 +195,7 @@ Name the file to edit.
         const res = await request(invalidApp).get("/api/quizzes");
         expect(res.status).toBe(409);
         expect(res.body.error).toContain("week11-lab.md:6");
-        expect(res.body.error).toContain("no answer choices");
+        expect(res.body.error).toContain("没有答案选项");
       } finally {
         fs.rmSync(tempQuizDir, { recursive: true, force: true });
       }
@@ -263,7 +263,113 @@ Name the file to edit.
         const res = await request(invalidApp).post("/api/quizzes/reload");
         expect(res.status).toBe(409);
         expect(res.body.error).toContain("week11-lab.md:6");
-        expect(res.body.error).toContain("Fix the markdown file and reload quizzes");
+        expect(res.body.error).toContain("请修正 Markdown 文件并重新加载题目");
+      } finally {
+        fs.rmSync(tempQuizDir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe("POST /api/quizzes/upload", () => {
+    const originalInstructorPassword = process.env.INSTRUCTOR_PASSWORD;
+
+    afterEach(() => {
+      if (typeof originalInstructorPassword === "string") {
+        process.env.INSTRUCTOR_PASSWORD = originalInstructorPassword;
+      } else {
+        delete process.env.INSTRUCTOR_PASSWORD;
+      }
+      clearInstructorSessionsForTests();
+    });
+
+    it("uploads a markdown quiz file, validates it, and refreshes the quiz list", async () => {
+      const tempQuizDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdq-quiz-upload-"));
+      const fixtureWeek01 = fs.readFileSync(path.join(quizDir, "week01.md"), "utf-8");
+      const uploadApp = createApp(tempQuizDir);
+
+      try {
+        const res = await request(uploadApp)
+          .post("/api/quizzes/upload")
+          .send({ filename: "week12-lab.md", content: fixtureWeek01 })
+          .expect(201);
+
+        expect(res.body.filename).toBe("week12-lab.md");
+        expect(res.body.week).toBe("week12-lab");
+        expect(res.body.loaded).toBe(1);
+        expect(res.body.quizzes.find((q: { week: string }) => q.week === "week12-lab")).toBeDefined();
+        expect(fs.existsSync(path.join(tempQuizDir, "week12-lab.md"))).toBe(true);
+      } finally {
+        fs.rmSync(tempQuizDir, { recursive: true, force: true });
+      }
+    });
+
+    it("requires instructor auth when a password is configured", async () => {
+      process.env.INSTRUCTOR_PASSWORD = "upload-secret";
+      const tempQuizDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdq-quiz-upload-auth-"));
+      const fixtureWeek01 = fs.readFileSync(path.join(quizDir, "week01.md"), "utf-8");
+      const protectedApp = createApp(tempQuizDir);
+
+      try {
+        await request(protectedApp)
+          .post("/api/quizzes/upload")
+          .send({ filename: "week13.md", content: fixtureWeek01 })
+          .expect(401);
+
+        const agent = request.agent(protectedApp);
+        await agent
+          .post("/api/instructor/login")
+          .send({ password: "upload-secret" })
+          .expect(204);
+
+        await agent
+          .post("/api/quizzes/upload")
+          .send({ filename: "week13.md", content: fixtureWeek01 })
+          .expect(201);
+      } finally {
+        fs.rmSync(tempQuizDir, { recursive: true, force: true });
+      }
+    });
+
+    it("rejects unsupported quiz filenames", async () => {
+      const tempQuizDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdq-quiz-upload-name-"));
+      const fixtureWeek01 = fs.readFileSync(path.join(quizDir, "week01.md"), "utf-8");
+      const uploadApp = createApp(tempQuizDir);
+
+      try {
+        const res = await request(uploadApp)
+          .post("/api/quizzes/upload")
+          .send({ filename: "../lesson.md", content: fixtureWeek01 })
+          .expect(400);
+
+        expect(res.body.error).toContain("文件名必须形如");
+        expect(fs.readdirSync(tempQuizDir)).toEqual([]);
+      } finally {
+        fs.rmSync(tempQuizDir, { recursive: true, force: true });
+      }
+    });
+
+    it("rejects invalid markdown before writing the file", async () => {
+      const tempQuizDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdq-quiz-upload-invalid-"));
+      const uploadApp = createApp(tempQuizDir);
+      const invalidQuiz = `# Broken Quiz
+
+---
+
+## Q1
+
+This question has no answer options.
+
+> Correct Answer: A
+`;
+
+      try {
+        const res = await request(uploadApp)
+          .post("/api/quizzes/upload")
+          .send({ filename: "week14.md", content: invalidQuiz })
+          .expect(400);
+
+        expect(res.body.error).toContain("没有答案选项");
+        expect(fs.existsSync(path.join(tempQuizDir, "week14.md"))).toBe(false);
       } finally {
         fs.rmSync(tempQuizDir, { recursive: true, force: true });
       }
@@ -377,7 +483,7 @@ Name the file to edit.
           .send({ week: "week01" });
         expect(res.status).toBe(409);
         expect(res.body.error).toContain("week11-lab.md:6");
-        expect(res.body.error).toContain("cannot run it safely");
+        expect(res.body.error).toContain("无法安全地把它作为测验题运行");
       } finally {
         fs.rmSync(tempQuizDir, { recursive: true, force: true });
       }
@@ -619,7 +725,7 @@ Name the file to edit.
         .get(`/api/session/${sessionId}/state`)
         .expect(410);
 
-      expect(res.body.error).toContain("ended");
+      expect(res.body.error).toContain("已结束");
     });
 
     it("uses request host for startup access info fallback", async () => {
@@ -630,7 +736,7 @@ Name the file to edit.
 
       expect(res.body.fullUrl).toBe("http://quiz-host.local:3001");
       expect(res.body.qrTargetUrl).toBe("http://quiz-host.local:3001");
-      expect(res.body.warning).toContain("not yet detected");
+      expect(res.body.warning).toContain("尚未检测到访问地址");
     });
 
     it("allows LEADERBOARD -> REVEAL resume", async () => {

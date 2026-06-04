@@ -20,7 +20,7 @@ function formatQuizLabel(quizKey: string): string {
 }
 
 function isInstructorLoginRequired(message: string | null): boolean {
-  return (message || "").toLowerCase().includes("login required");
+  return /login required|需要.*登录|教师登录/.test((message || "").toLowerCase());
 }
 
 export default function PresentationView({ sessionId, loginHref }: { sessionId: string; loginHref: string }) {
@@ -39,7 +39,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
       })
       .catch((error) => {
         if (cancelled) return;
-        setErrorMsg(error instanceof Error ? error.message : "Unable to load presentation session.");
+        setErrorMsg(error instanceof Error ? error.message : "无法加载演示会话。");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -58,7 +58,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
       const data = await fetchPresentationSession(sessionId);
       setMeta(data);
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : "Unable to load presentation session.");
+      setErrorMsg(error instanceof Error ? error.message : "无法加载演示会话。");
       setMeta(null);
       throw error;
     } finally {
@@ -90,7 +90,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
   if (loading) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-6 text-zinc-300">
-        Loading presentation mode...
+        正在加载演示模式...
       </div>
     );
   }
@@ -100,21 +100,21 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
       return (
         <div className="min-h-dvh flex flex-col items-center justify-center gap-8 p-6">
           <div className="text-center space-y-3">
-            <p className="text-sm uppercase tracking-[0.22em] text-zinc-500">Presentation Mode</p>
+            <p className="text-sm uppercase tracking-[0.22em] text-zinc-500">演示模式</p>
             <p className="max-w-xl text-zinc-400">
-              This presenter view is protected when instructor auth is enabled. Sign in here and presentation mode will continue automatically.
+              启用教师验证后，演示视图需要登录。登录后演示模式会自动继续。
             </p>
           </div>
 
           <InstructorLoginPrompt
-            title="Instructor login required"
-            description="Enter the instructor password to continue into presenter mode."
-            submitLabel="Sign In to Open Presentation"
+            title="需要教师登录"
+            description="请输入教师密码以继续进入演示模式。"
+            submitLabel="登录并打开演示视图"
             onSuccess={retryPresentationFetch}
             backHref="#/"
-            backLabel="Back home"
+            backLabel="返回首页"
             secondaryHref={loginHref}
-            secondaryLabel="Open full sign-in page"
+            secondaryLabel="打开完整登录页"
           />
         </div>
       );
@@ -122,10 +122,10 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
 
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="text-3xl font-bold text-white">Presentation unavailable</h1>
-        <p className="max-w-lg text-zinc-400">{errorMsg || "The presentation session could not be loaded."}</p>
+        <h1 className="text-3xl font-bold text-white">演示不可用</h1>
+        <p className="max-w-lg text-zinc-400">{errorMsg || "无法加载演示会话。"}</p>
         <a href="#/" className="rounded-xl bg-zinc-800 px-6 py-3 font-semibold text-white transition-colors hover:bg-zinc-700">
-          Back home
+          返回首页
         </a>
       </div>
     );
@@ -135,9 +135,9 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-8 p-8">
         <div className="text-center">
-          <p className="text-sm uppercase tracking-[0.22em] text-zinc-500">Presentation Mode</p>
-          <h1 className="mt-2 text-3xl font-bold text-white">Waiting for Students</h1>
-          <p className="mt-3 text-zinc-400">Read-only projector view, controls stay on the instructor device.</p>
+          <p className="text-sm uppercase tracking-[0.22em] text-zinc-500">演示模式</p>
+          <h1 className="mt-2 text-3xl font-bold text-white">等待学生加入</h1>
+          <p className="mt-3 text-zinc-400">只读投影视图，控制操作仍在教师设备上进行。</p>
         </div>
 
         {accessInfo && (
@@ -151,7 +151,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
 
         <div className="text-center">
           <span className="text-5xl font-bold text-white tabular-nums">{sock.participants?.count ?? 0}</span>
-          <span className="ml-2 text-lg text-zinc-400">students joined</span>
+          <span className="ml-2 text-lg text-zinc-400">位学生已加入</span>
         </div>
 
         {sock.participants && sock.participants.count > 0 && (
@@ -173,8 +173,8 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-8 p-8">
         <div className="text-center">
-          <p className="text-sm uppercase tracking-[0.22em] text-zinc-500">Presentation Mode</p>
-          <h1 className="mt-2 text-3xl font-bold text-white">Session Ended</h1>
+          <p className="text-sm uppercase tracking-[0.22em] text-zinc-500">演示模式</p>
+          <h1 className="mt-2 text-3xl font-bold text-white">会话已结束</h1>
         </div>
         <Leaderboard entries={sock.leaderboard} totalQuestions={sock.totalQuestions ?? totalQuestions} maxRows={15} />
       </div>
@@ -195,17 +195,17 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
         <div className="flex items-center gap-4">
           {sock.answerCount && (state === "QUESTION_OPEN" || state === "QUESTION_CLOSED") && (
             <span className="font-mono tabular-nums text-zinc-400">
-              {sock.answerCount.submitted}/{sock.answerCount.total} answered
+              已答 {sock.answerCount.submitted}/{sock.answerCount.total}
             </span>
           )}
-          <span className="tabular-nums text-zinc-500">{sock.participants?.count ?? 0} online</span>
+          <span className="tabular-nums text-zinc-500">在线 {sock.participants?.count ?? 0}</span>
         </div>
       </div>
 
       <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-8">
         {nextHeading && state !== "LEADERBOARD" && (
           <div className="w-full max-w-3xl rounded-2xl border border-sky-500/30 bg-sky-500/10 px-5 py-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/80">Next up</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/80">下一题</p>
             <p className="mt-2 text-lg text-sky-50">{nextHeading}</p>
           </div>
         )}
@@ -215,7 +215,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
             {state === "QUESTION_OPEN" && (
               <Timer remainingSec={sock.remainingSec} totalSec={currentQuestion.timeLimitSec} size={140} />
             )}
-            {state === "QUESTION_CLOSED" && <div className="text-2xl font-bold text-amber-400">Time&apos;s up</div>}
+            {state === "QUESTION_CLOSED" && <div className="text-2xl font-bold text-amber-400">时间到</div>}
 
             <QuizHtml
               className="quiz-html max-w-3xl text-center text-2xl leading-relaxed text-white lg:text-3xl"
@@ -229,7 +229,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
             {currentQuestion.questionType === "open_response" ? (
               <OpenResponseList
                 responses={liveOpenResponses}
-                title={state === "QUESTION_CLOSED" ? "Submitted Responses" : "Live Responses"}
+                title={state === "QUESTION_CLOSED" ? "已提交作答" : "实时作答"}
               />
             ) : (() => {
               const dist = state === "QUESTION_CLOSED" ? sock.distribution?.distribution : null;
@@ -277,7 +277,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
             />
 
             {currentQuestion.questionType === "open_response" ? (
-              <OpenResponseList responses={reveal.openResponses} title="Responses" emptyLabel="No responses were submitted." />
+              <OpenResponseList responses={reveal.openResponses} title="作答内容" emptyLabel="没有提交的作答。" />
             ) : (() => {
               const dist = reveal.distribution;
               const maxCount = Math.max(1, ...Object.values(dist));
@@ -340,7 +340,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
 
             {reveal.explanation && (
               <div className="w-full max-w-2xl rounded-xl border border-emerald-700/50 bg-emerald-900/30 p-6">
-                <h3 className="mb-2 font-semibold text-emerald-400">Explanation</h3>
+                <h3 className="mb-2 font-semibold text-emerald-400">解析</h3>
                 <p className="text-lg leading-relaxed text-emerald-100">{reveal.explanation}</p>
               </div>
             )}
@@ -350,7 +350,7 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
         {state === "LEADERBOARD" && (
           <div className="w-full">
             <h2 className="mb-6 text-center text-2xl font-bold text-white">
-              {quizLabel ? `Leaderboard for ${quizLabel.toUpperCase()}` : "Leaderboard"}
+              {quizLabel ? `${quizLabel.toUpperCase()} 排行榜` : "排行榜"}
             </h2>
             <Leaderboard entries={sock.leaderboard} totalQuestions={sock.totalQuestions ?? totalQuestions} maxRows={10} />
           </div>
@@ -365,10 +365,10 @@ export default function PresentationView({ sessionId, loginHref }: { sessionId: 
 
       {accessInfo && meta.sessionCode && (
         <div className="fixed right-4 top-4 z-20 w-40 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 shadow-xl">
-          {accessInfo.qrCodeDataUrl && <img src={accessInfo.qrCodeDataUrl} alt="Join QR" className="h-auto w-full rounded-lg" />}
-          <p className="mt-2 text-[11px] uppercase tracking-wide text-zinc-500">Session Code</p>
+          {accessInfo.qrCodeDataUrl && <img src={accessInfo.qrCodeDataUrl} alt="加入二维码" className="h-auto w-full rounded-lg" />}
+          <p className="mt-2 text-[11px] uppercase tracking-wide text-zinc-500">会话码</p>
           <p className="font-mono text-xl font-bold tracking-[0.12em]">{meta.sessionCode}</p>
-          <p className="mt-1 text-[11px] text-zinc-500">{sock.participants?.count ?? 0} online</p>
+          <p className="mt-1 text-[11px] text-zinc-500">在线 {sock.participants?.count ?? 0}</p>
         </div>
       )}
     </div>

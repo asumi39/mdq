@@ -10,6 +10,7 @@ interface RuntimeConfigFile {
   quizDir?: unknown;
   instanceId?: unknown;
   theme?: unknown;
+  publicUrl?: unknown;
 }
 
 export type RuntimeTheme = "dark" | "light";
@@ -20,6 +21,7 @@ export interface RuntimeConfig {
   quizDir: string;
   instanceId: string;
   theme: RuntimeTheme;
+  publicUrl: string;
   configPath: string;
   loadedFromFile: boolean;
 }
@@ -77,6 +79,23 @@ function parseTheme(value: unknown): RuntimeTheme | undefined {
   return undefined;
 }
 
+function parsePublicUrl(value: unknown): string | undefined {
+  const raw = parseString(value);
+  if (!raw) return undefined;
+
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return undefined;
+    }
+    url.hash = "";
+    url.search = "";
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return undefined;
+  }
+}
+
 function readRuntimeConfigFile(configPath: string): RuntimeConfigFile {
   if (!fs.existsSync(configPath)) {
     return {};
@@ -118,6 +137,7 @@ export function loadRuntimeConfig(options: RuntimeConfigLoadOptions = {}): Runti
     quizDir: resolveQuizDir(configDir, parseString(env.QUIZ_DIR) ?? parseString(fileConfig.quizDir), defaultQuizDir),
     instanceId: parseString(env.MDQ_INSTANCE_ID) ?? parseString(fileConfig.instanceId) ?? "",
     theme: parseTheme(env.MDQ_THEME) ?? parseTheme(fileConfig.theme) ?? "dark",
+    publicUrl: parsePublicUrl(env.MDQ_PUBLIC_URL) ?? parsePublicUrl(fileConfig.publicUrl) ?? "",
     configPath,
     loadedFromFile: fs.existsSync(configPath),
   };

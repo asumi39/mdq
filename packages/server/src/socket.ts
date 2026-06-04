@@ -260,7 +260,7 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
       || socket.handshake.query?.sessionId as string;
 
     if (!sessionId) {
-      socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "Missing sessionId" });
+      socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "缺少会话 ID" });
       logActivity(`reject socket=${socket.id} reason=missing-session-id`);
       socket.disconnect();
       return;
@@ -268,14 +268,14 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
 
     const session = getSession(sessionId);
     if (!session) {
-      socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "Session not found" });
+      socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "未找到会话" });
       logActivity(`reject socket=${socket.id} session=${sessionId} reason=session-not-found`);
       socket.disconnect();
       return;
     }
 
     if (session.state === "ENDED") {
-      socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "Session has ended" });
+      socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "会话已结束" });
       logActivity(`reject socket=${socket.id} session=${sessionId} reason=session-ended`);
       socket.disconnect();
       return;
@@ -290,7 +290,7 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
       if (isInstructorAuthEnabled()) {
         const sessionToken = getInstructorSessionFromCookie(socket.handshake.headers.cookie);
         if (!sessionToken || !hasValidInstructorSession(sessionToken)) {
-          socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "Instructor login required" });
+          socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "需要教师登录" });
           logActivity(`reject ${isInstructor ? "instructor" : "presentation"} socket=${socket.id} session=${sessionId} reason=unauthenticated`);
           socket.disconnect();
           return;
@@ -313,7 +313,7 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
     socket.on(SocketEvents.STUDENT_JOIN, (payload: StudentJoinPayload) => {
       try {
         if (!payload.studentId || payload.studentId.trim().length === 0) {
-          socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "Student ID is required" });
+          socket.emit(SocketEvents.STUDENT_REJECTED, { reason: "请输入学号" });
           return;
         }
 
@@ -355,7 +355,7 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
 
       } catch (e) {
         socket.emit(SocketEvents.STUDENT_REJECTED, {
-          reason: e instanceof Error ? e.message : "Join failed",
+          reason: e instanceof Error ? e.message : "加入失败",
         });
         logActivity(
           `student rejected session=${sessionId} id=${payload.studentId || "unknown"} socket=${socket.id} reason=${e instanceof Error ? e.message : "join-failed"}`,
@@ -369,7 +369,7 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
       if (!studentId) {
         socket.emit(SocketEvents.ANSWER_REJECTED, {
           questionIndex: payload.questionIndex,
-          reason: "Not joined to a session",
+          reason: "尚未加入会话",
         });
         return;
       }
@@ -378,22 +378,22 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
         const quiz = quizStore.get(session.week);
         const question = quiz?.questions[session.currentQuestionIndex];
         if (!question) {
-          throw new Error(`Question ${session.currentQuestionIndex + 1} not found.`);
+          throw new Error(`未找到第 ${session.currentQuestionIndex + 1} 题。`);
         }
         if (isOpenResponseQuestion(question)) {
           if ((payload.selectedOptions?.length || 0) > 0) {
-            throw new Error("Open response questions accept text responses only.");
+            throw new Error("开放作答题只能提交文字回答。");
           }
           if (!payload.responseText || payload.responseText.trim().length === 0) {
-            throw new Error("Response text cannot be blank.");
+            throw new Error("作答内容不能为空。");
           }
         } else {
           const selectedOptions = payload.selectedOptions || [];
           if (!question.allowsMultiple && selectedOptions.length > 1) {
-            throw new Error("This question accepts one answer only.");
+            throw new Error("本题只能选择一个答案。");
           }
           if (selectedOptions.length === 0) {
-            throw new Error("At least one option must be selected.");
+            throw new Error("请至少选择一个选项。");
           }
         }
         recordSubmission(session, studentId, payload.questionIndex, {
@@ -413,7 +413,7 @@ export function setupSocket(httpServer: HttpServer, quizzes: Map<string, Quiz>):
       } catch (e) {
         socket.emit(SocketEvents.ANSWER_REJECTED, {
           questionIndex: payload.questionIndex,
-          reason: e instanceof Error ? e.message : "Submission failed",
+          reason: e instanceof Error ? e.message : "提交失败",
         });
         logActivity(
           `answer rejected session=${sessionId} id=${studentId} q=${payload.questionIndex} reason=${e instanceof Error ? e.message : "submission-failed"}`,

@@ -196,7 +196,7 @@ export function useSocket(
     });
 
     socket.on("connect_error", (err) => {
-      setError(`Connection failed: ${err.message}`);
+      setError(`连接失败：${err.message}`);
     });
 
     // ── Student join response ──────────────
@@ -219,7 +219,12 @@ export function useSocket(
     socket.on(SocketEvents.STUDENT_REJECTED, (data: { reason: string }) => {
       setError(data.reason);
       const reason = data.reason.toLowerCase();
-      if (reason.includes("ended") || reason.includes("not found")) {
+      if (
+        reason.includes("ended")
+        || reason.includes("not found")
+        || data.reason.includes("已结束")
+        || data.reason.includes("未找到")
+      ) {
         clearStoredSession();
       }
     });

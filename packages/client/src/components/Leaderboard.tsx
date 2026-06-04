@@ -24,10 +24,10 @@ export default function Leaderboard({
   };
 
   const medalIcon = (rank: number) => {
-    if (rank === 1) return "1st";
-    if (rank === 2) return "2nd";
-    if (rank === 3) return "3rd";
-    return `#${rank}`;
+    if (rank === 1) return "第1";
+    if (rank === 2) return "第2";
+    if (rank === 3) return "第3";
+    return `第${rank}`;
   };
 
   return (
@@ -73,10 +73,10 @@ export default function Leaderboard({
               {/* Score */}
               <div className="text-right shrink-0">
                 <span className="lb-primary text-white font-bold text-lg tabular-nums">
-                  {hasScoredQuestions ? `${entry.correctCount}/${totalQuestions}` : "Poll only"}
+                  {hasScoredQuestions ? `${entry.correctCount}/${totalQuestions}` : "仅投票"}
                 </span>
                 <span className="lb-meta text-zinc-500 text-sm block tabular-nums">
-                  {hasScoredQuestions ? `${(entry.totalTimeMs / 1000).toFixed(1)}s` : "No scored questions"}
+                  {hasScoredQuestions ? `${(entry.totalTimeMs / 1000).toFixed(1)}秒` : "无计分题"}
                 </span>
               </div>
             </div>
@@ -85,7 +85,7 @@ export default function Leaderboard({
       </div>
       {entries.length > maxRows && (
         <p className="text-center text-zinc-500 mt-4 text-sm">
-          +{entries.length - maxRows} more participants
+          还有 {entries.length - maxRows} 位参与者
         </p>
       )}
     </div>

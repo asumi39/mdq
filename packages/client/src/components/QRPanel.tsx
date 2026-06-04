@@ -20,7 +20,7 @@ export default function QRPanel({
       {qrDataUrl && (
         <img
           src={qrDataUrl}
-          alt="Join QR code"
+          alt="加入二维码"
           className="w-56 h-56 rounded-2xl border border-zinc-200 bg-white p-3"
         />
       )}
@@ -28,7 +28,7 @@ export default function QRPanel({
       {/* Session code (large, easy to read from projector) */}
       <div className="text-center">
         <p className="text-zinc-500 text-sm uppercase tracking-[0.22em] font-medium mb-1">
-          Session Code
+          会话码
         </p>
         <p className="text-5xl font-mono font-bold text-zinc-900 tracking-[0.2em]">
           {sessionCode}
@@ -45,7 +45,7 @@ export default function QRPanel({
         >
           {primaryUrl}
         </a>
-        <p className="text-xs text-zinc-500">Scan or type the link to join on any device.</p>
+        <p className="text-xs text-zinc-500">扫码或输入链接即可在任意设备加入。</p>
         {presentationUrl && (
           <a
             href={presentationUrl}
@@ -53,7 +53,7 @@ export default function QRPanel({
             rel="noopener noreferrer"
             className="mt-3 inline-flex rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-700 transition-colors hover:border-indigo-300 hover:text-indigo-600"
           >
-            Open presentation view
+            打开演示视图
           </a>
         )}
       </div>

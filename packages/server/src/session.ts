@@ -16,7 +16,7 @@ export class StateTransitionError extends Error {
     public readonly from: SessionState,
     public readonly to: SessionState,
   ) {
-    super(`Invalid transition: ${from} -> ${to}. Allowed: [${STATE_TRANSITIONS[from].join(", ")}]`);
+    super(`无效状态切换：${from} -> ${to}。允许的下一状态：[${STATE_TRANSITIONS[from].join(", ")}]`);
     this.name = "StateTransitionError";
   }
 }
@@ -105,7 +105,7 @@ export function addParticipant(
 
     // Different token or no token: conflict
     throw new Error(
-      `Student ID "${studentId}" is already in use with a different session token.`,
+      `学号“${studentId}”已被使用，且来自不同的会话令牌。`,
     );
   }
 
@@ -137,18 +137,18 @@ export function recordSubmission(
   const isOpenResponseSubmission = normalizedSelectedOptions.length === 0 && typeof normalizedResponseText === "string";
 
   if (session.state !== "QUESTION_OPEN") {
-    throw new Error("Submissions only accepted during QUESTION_OPEN state.");
+    throw new Error("当前题目开放时才能提交作答。");
   }
   if (questionIndex !== session.currentQuestionIndex) {
     throw new Error(
-      `Question index mismatch: expected ${session.currentQuestionIndex}, got ${questionIndex}.`,
+      `题目序号不匹配：期望 ${session.currentQuestionIndex}，实际 ${questionIndex}。`,
     );
   }
   if (normalizedSelectedOptions.length === 0 && !normalizedResponseText) {
-    throw new Error("A response is required.");
+    throw new Error("必须提交作答内容。");
   }
   if (!session.participants.has(studentId)) {
-    throw new Error(`Student "${studentId}" is not a participant in this session.`);
+    throw new Error(`学生“${studentId}”不在本次会话中。`);
   }
 
   const now = Date.now();
@@ -158,7 +158,7 @@ export function recordSubmission(
 
   if (existingSubmission) {
     if (!isOpenResponseSubmission) {
-      throw new Error("Already submitted an answer for this question.");
+      throw new Error("本题已经提交过答案。");
     }
 
     existingSubmission.selectedOptions = [];

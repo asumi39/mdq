@@ -118,7 +118,7 @@ export default function StudentView({
   // Handle join: first resolve session code to sessionId, then connect socket
   const handleJoin = useCallback(async () => {
     if (!studentId.trim()) {
-      setJoinError("Student ID is required");
+      setJoinError("请输入学号");
       return;
     }
 
@@ -136,7 +136,7 @@ export default function StudentView({
           setSessionId(null);
           setQuizKey(null);
         }
-        throw new Error(data.error || "Session not found. Check the code and try again.");
+        throw new Error(data.error || "未找到会话。请检查会话码后重试。");
       }
       const data: { sessionId: string; week?: string } = await res.json();
       setSessionId(data.sessionId);
@@ -182,7 +182,7 @@ export default function StudentView({
         window.location.hash = `/s/${data.sessionId}`;
       }
     } catch (e) {
-      setJoinError(e instanceof Error ? e.message : "Failed to join");
+      setJoinError(e instanceof Error ? e.message : "加入失败");
       setJoining(false);
     }
   }, [code, studentId, displayName, normalizeSessionCode]);
@@ -211,7 +211,12 @@ export default function StudentView({
   useEffect(() => {
     if (sockError) {
       const lowered = sockError.toLowerCase();
-      if (lowered.includes("ended") || lowered.includes("not found")) {
+      if (
+        lowered.includes("ended")
+        || lowered.includes("not found")
+        || sockError.includes("已结束")
+        || sockError.includes("未找到")
+      ) {
         clearSessionArtifacts();
         setSessionId(null);
         setQuizKey(null);
@@ -224,8 +229,8 @@ export default function StudentView({
   if (completed) {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-6 text-center">
-        <h2 className="text-2xl font-bold text-white">Done</h2>
-        <p className="text-zinc-400 text-sm max-w-md">Your session is complete. You can close this tab.</p>
+        <h2 className="text-2xl font-bold text-white">已完成</h2>
+        <p className="text-zinc-400 text-sm max-w-md">本次会话已结束。可以关闭此页面。</p>
       </div>
     );
   }
@@ -236,13 +241,13 @@ export default function StudentView({
       <div className="min-h-dvh flex flex-col items-center justify-center gap-6 p-6">
         {!initialSessionCode && (
           <a href="#/" className="absolute top-4 left-4 text-zinc-500 hover:text-zinc-300 text-sm">
-            &larr; Back
+            &larr; 返回
           </a>
         )}
 
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-white mb-1">Join Quiz</h1>
-          <p className="text-zinc-400 text-sm">Enter the session code shown on screen</p>
+          <h1 className="text-2xl font-bold text-white mb-1">加入测验</h1>
+          <p className="text-zinc-400 text-sm">请输入屏幕上显示的会话码</p>
         </div>
 
         {joinError && (
@@ -253,7 +258,7 @@ export default function StudentView({
 
         <div className="w-full max-w-sm space-y-4">
           <div>
-            <label htmlFor="join-session-code" className="block text-zinc-400 text-xs mb-1 font-medium">Session Code</label>
+            <label htmlFor="join-session-code" className="block text-zinc-400 text-xs mb-1 font-medium">会话码</label>
             <input
               id="join-session-code"
               name="sessionCode"
@@ -269,7 +274,7 @@ export default function StudentView({
 
           <div>
             <label htmlFor="join-student-id" className="block text-zinc-400 text-xs mb-1 font-medium">
-              Student ID <span className="text-red-400">*</span>
+              学号 <span className="text-red-400">*</span>
             </label>
             <input
               id="join-student-id"
@@ -277,7 +282,7 @@ export default function StudentView({
               type="text"
               value={studentId}
               onChange={(e) => handleStudentIdChange(e.target.value)}
-              placeholder="e.g. 2301234"
+              placeholder="例如 2301234"
               className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               autoComplete="off"
             />
@@ -285,7 +290,7 @@ export default function StudentView({
 
           <div>
             <label htmlFor="join-display-name" className="block text-zinc-400 text-xs mb-1 font-medium">
-              Display Name <span className="text-zinc-600">(optional)</span>
+              显示名称 <span className="text-zinc-600">（可选）</span>
             </label>
             <input
               id="join-display-name"
@@ -293,7 +298,7 @@ export default function StudentView({
               type="text"
               value={displayName}
               onChange={(e) => handleDisplayNameChange(e.target.value)}
-              placeholder="Your name"
+              placeholder="你的姓名"
               className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               autoComplete="off"
             />
@@ -304,7 +309,7 @@ export default function StudentView({
             disabled={joining || !code.trim() || !studentId.trim()}
             className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-700 disabled:text-zinc-500 text-white font-semibold py-4 rounded-xl transition-colors text-lg"
           >
-            {joining ? "Joining..." : "Join"}
+            {joining ? "正在加入..." : "加入"}
           </button>
         </div>
       </div>
@@ -319,8 +324,8 @@ export default function StudentView({
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-6">
         <div className="w-16 h-16 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-        <h2 className="text-xl font-semibold text-white">Waiting for quiz to start...</h2>
-        <p className="text-zinc-400 text-sm">The instructor will begin shortly</p>
+        <h2 className="text-xl font-semibold text-white">等待测验开始...</h2>
+        <p className="text-zinc-400 text-sm">教师很快会开始</p>
       </div>
     );
   }
@@ -359,10 +364,10 @@ export default function StudentView({
       <div className="min-h-dvh flex flex-col items-center justify-center gap-6 p-6">
         <h2 className="text-2xl font-bold text-white">
           {state === "ENDED"
-            ? `Final Results${quizKey ? ` for ${formatQuizLabel(quizKey).toUpperCase()}` : ""}`
+            ? `最终结果${quizKey ? `：${formatQuizLabel(quizKey).toUpperCase()}` : ""}`
             : quizKey
-              ? `Leaderboard for ${formatQuizLabel(quizKey).toUpperCase()}`
-              : "Leaderboard"}
+              ? `${formatQuizLabel(quizKey).toUpperCase()} 排行榜`
+              : "排行榜"}
         </h2>
         <Leaderboard
           entries={sock.leaderboard}
@@ -375,7 +380,7 @@ export default function StudentView({
             onClick={handleDone}
             className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold py-3 px-8 rounded-xl transition-colors text-sm mt-4"
           >
-            Done
+            完成
           </button>
         )}
       </div>
@@ -386,7 +391,7 @@ export default function StudentView({
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-6">
       <div className="w-12 h-12 border-4 border-zinc-600 border-t-transparent rounded-full animate-spin" />
-      <p className="text-zinc-400 text-sm">Connecting to session...</p>
+      <p className="text-zinc-400 text-sm">正在连接会话...</p>
     </div>
   );
 }
@@ -442,7 +447,7 @@ function QuestionView({
     return (
       <div className="min-h-dvh flex items-center justify-center p-6 text-center">
         <p className="text-zinc-400">
-          {state === "QUESTION_CLOSED" ? "Waiting for next question..." : "Loading question..."}
+          {state === "QUESTION_CLOSED" ? "等待下一题..." : "正在加载题目..."}
         </p>
       </div>
     );
@@ -472,13 +477,13 @@ function QuestionView({
   const canEditOpenResponse = question.questionType === "open_response" && !isClosed;
   const selectionModeText = getQuestionModeText(question.questionType, question.allowsMultiple);
   const submitLabel = question.questionType === "open_response"
-    ? submittedResponseText ? "Update Response" : "Submit Response"
+    ? submittedResponseText ? "更新作答" : "提交作答"
     : question.isPoll
-    ? question.allowsMultiple ? "Submit Votes" : "Submit Vote"
-    : question.allowsMultiple ? "Submit Selections" : "Submit Answer";
+    ? question.allowsMultiple ? "提交投票" : "提交投票"
+    : question.allowsMultiple ? "提交所选答案" : "提交答案";
   const submittedLabel = question.questionType === "open_response"
-    ? "Response submitted"
-    : question.isPoll ? "Vote submitted" : "Answer submitted";
+    ? "已提交作答"
+    : question.isPoll ? "已提交投票" : "已提交答案";
 
   return (
     <div className="min-h-dvh flex flex-col p-4 pb-safe">
@@ -491,7 +496,7 @@ function QuestionView({
           <Timer remainingSec={remainingSec} totalSec={question.timeLimitSec} size={56} />
         )}
         {isClosed && (
-          <span className="text-amber-400 text-sm font-medium">Time's up</span>
+          <span className="text-amber-400 text-sm font-medium">时间到</span>
         )}
       </div>
 
@@ -510,12 +515,12 @@ function QuestionView({
             value={responseText}
             onChange={(e) => setResponseText(e.target.value)}
             disabled={isClosed}
-            placeholder="Type your response here"
+            placeholder="在这里输入你的回答"
             rows={8}
             className="min-h-[220px] w-full resize-y rounded-2xl border border-zinc-700 bg-zinc-800/80 px-4 py-4 text-base leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-70"
           />
           <p className="mt-3 text-sm text-zinc-400">
-            Your response is unscored and won&apos;t affect the leaderboard.
+            此题不计分，不会影响排行榜。
           </p>
         </div>
       ) : (
@@ -577,7 +582,7 @@ function QuestionView({
         ) : question.questionType === "open_response" && isClosed ? (
           <div className="text-center py-3">
             <span className="text-amber-400 font-semibold">
-              {submittedResponseText ? "Response locked" : "Time expired"}
+              {submittedResponseText ? "作答已锁定" : "时间已结束"}
             </span>
             {submittedResponseText && (
               <p className="mt-2 text-sm text-zinc-400 whitespace-pre-wrap">{submittedResponseText}</p>
@@ -585,7 +590,7 @@ function QuestionView({
           </div>
         ) : isClosed ? (
           <div className="text-center py-3">
-            <span className="text-amber-400 font-semibold">Time expired</span>
+            <span className="text-amber-400 font-semibold">时间已结束</span>
           </div>
         ) : (
           <button
@@ -617,7 +622,7 @@ function RevealView({
   if (!question || !reveal) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-6">
-        <p className="text-zinc-400">Waiting for next question...</p>
+        <p className="text-zinc-400">等待下一题...</p>
       </div>
     );
   }
@@ -656,14 +661,14 @@ function RevealView({
         : "text-zinc-400";
 
   const bannerText = isOpenResponse
-    ? submittedResponseText ? "Response received" : "No response submitted"
+    ? submittedResponseText ? "已收到作答" : "未提交作答"
     : isPoll
-    ? didAnswer ? "Poll results" : "No vote submitted"
+    ? didAnswer ? "投票结果" : "未提交投票"
     : isCorrect
-      ? "Correct!"
+      ? "回答正确！"
       : didAnswer
-        ? "Incorrect"
-        : "No answer submitted";
+        ? "回答错误"
+        : "未提交答案";
 
   return (
     <div className="min-h-dvh flex flex-col p-4 pb-safe">
@@ -682,8 +687,8 @@ function RevealView({
 
       {isOpenResponse ? (
         <div className="mb-6 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-5">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-sky-200">Your response</h3>
-          <p className="whitespace-pre-wrap text-zinc-100">{submittedResponseText || "No response submitted."}</p>
+          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-sky-200">你的作答</h3>
+          <p className="whitespace-pre-wrap text-zinc-100">{submittedResponseText || "未提交作答。"}</p>
         </div>
       ) : (
         <div className="space-y-2 mb-6">
@@ -735,7 +740,7 @@ function RevealView({
       {isPoll && !isOpenResponse && (
         <div className="mb-6">
           <h3 className="mb-3 text-zinc-400 text-xs uppercase tracking-wide font-medium">
-            Poll distribution
+            投票分布
           </h3>
           <DistributionChart
             distribution={reveal.distribution}
@@ -749,7 +754,7 @@ function RevealView({
       {reveal.explanation && (
         <div className="bg-zinc-800/80 border border-zinc-700 rounded-xl p-4">
           <h3 className="text-zinc-400 text-xs uppercase tracking-wide font-medium mb-2">
-            Explanation
+            解析
           </h3>
           <p className="text-zinc-200 text-sm leading-relaxed">{reveal.explanation}</p>
         </div>

@@ -118,14 +118,14 @@ export default function App() {
       <div className="text-center">
         <h1 className="mb-2 text-4xl font-bold tracking-tight text-white">mdq</h1>
         <p className="mx-auto max-w-3xl text-lg text-zinc-400">
-          MCQs are passe. Enter <span className="font-semibold text-indigo-300">MDQ</span>s.
+          让选择题更适合课堂互动，使用 <span className="font-semibold text-indigo-300">MDQ</span>。
           <span className="font-medium text-zinc-200">
-            {" "}Human- and agent-friendly <span className="text-indigo-300">M</span>ark<span className="text-indigo-300">D</span>own <span className="text-indigo-300">Q</span>uizzes.
+            {" "}面向人和智能体的 <span className="text-indigo-300">M</span>ark<span className="text-indigo-300">D</span>own <span className="text-indigo-300">Q</span>uizzes。
           </span>
           <br />
-          <span className="text-zinc-300">No clunky interfaces. No proprietary nonsense. No database.</span>
+          <span className="text-zinc-300">无需笨重界面、专有平台或数据库。</span>
           <br />
-          <span className="text-zinc-400">Just your own machine and a public secure tunnel (like Tailscale).</span>
+          <span className="text-zinc-400">只需要自己的机器和一个公开安全入口。</span>
         </p>
       </div>
       <div className="flex w-full max-w-sm flex-col gap-4 sm:flex-row">
@@ -133,15 +133,23 @@ export default function App() {
           href={`#${INSTRUCTOR_HASH_ROUTE}`}
           className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-center py-4 px-6 rounded-xl transition-colors text-lg"
         >
-          Instructor
+          教师端
         </a>
         <a
           href="#/join/"
           className="flex-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white font-semibold text-center py-4 px-6 rounded-xl transition-colors text-lg"
         >
-          Student
+          学生端
         </a>
       </div>
+      <a
+        href="https://beian.miit.gov.cn/"
+        target="_blank"
+        rel="noreferrer"
+        className="text-xs text-zinc-600 transition-colors hover:text-zinc-400"
+      >
+        晋ICP备2025069595号-2
+      </a>
     </div>
   );
 }
@@ -157,7 +165,7 @@ function InstructorGate({ returnTo, authContext }: { returnTo?: string; authCont
         setAuthenticated(status.authenticated);
       })
       .catch(() => {
-        setError("Unable to verify instructor access.");
+        setError("无法验证教师访问权限。");
       })
       .finally(() => setChecking(false));
   }, []);
@@ -171,7 +179,7 @@ function InstructorGate({ returnTo, authContext }: { returnTo?: string; authCont
   if (checking) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-6 text-zinc-300">
-        Checking instructor access...
+        正在验证教师访问权限...
       </div>
     );
   }
@@ -179,7 +187,7 @@ function InstructorGate({ returnTo, authContext }: { returnTo?: string; authCont
   if (authenticated && returnTo) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-6 text-zinc-300">
-        Opening presentation view...
+        正在打开演示视图...
       </div>
     );
   }
@@ -189,17 +197,17 @@ function InstructorGate({ returnTo, authContext }: { returnTo?: string; authCont
   }
 
   const isPresentationLogin = authContext === "presentation";
-  const title = isPresentationLogin ? "Instructor Login Required" : "Instructor Login";
+  const title = isPresentationLogin ? "需要教师登录" : "教师登录";
   const description = isPresentationLogin
-    ? "Presentation mode is protected when the instructor password is enabled. Sign in and you will return to the presenter view."
-    : "Enter the instructor password to access session controls.";
+    ? "启用教师密码后，演示模式需要登录。登录后会自动返回演示视图。"
+    : "请输入教师密码以进入课堂控制台。";
 
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center gap-8 p-6">
       <InstructorLoginPrompt
         title={title}
         description={description}
-        submitLabel={isPresentationLogin ? "Sign In to Open Presentation" : "Sign In"}
+        submitLabel={isPresentationLogin ? "登录并打开演示视图" : "登录"}
         onSuccess={() => {
           if (returnTo) {
             navigateToHashPath(returnTo);
@@ -208,9 +216,9 @@ function InstructorGate({ returnTo, authContext }: { returnTo?: string; authCont
           setAuthenticated(true);
         }}
         backHref="#/"
-        backLabel="Back home"
+        backLabel="返回首页"
         secondaryHref={`#${INSTRUCTOR_HASH_ROUTE}`}
-        secondaryLabel="Instructor controls"
+        secondaryLabel="教师控制台"
       />
       {error && <p className="text-sm text-red-300">{error}</p>}
     </div>

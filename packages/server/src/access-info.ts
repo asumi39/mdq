@@ -140,6 +140,21 @@ export async function generateQrDataUrl(url: string): Promise<string> {
 
 let cachedAccessInfo: AccessInfo | null = null;
 
+function normalizePublicUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return null;
+    }
+    url.hash = "";
+    url.search = "";
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Detect and build access info on startup.
  * Caches the result for subsequent calls.
@@ -147,22 +162,30 @@ let cachedAccessInfo: AccessInfo | null = null;
 export async function detectAccessInfo(
   port: number,
   shortUrlProviders?: ShortUrlProvider[],
+  configuredPublicUrl?: string,
 ): Promise<AccessInfo> {
-  // Try Tailscale first
-  const tailscaleUrl = detectTailscaleUrl();
+  const publicUrl = normalizePublicUrl(configuredPublicUrl);
 
   let fullUrl: string;
-  let source: "tailscale" | "lan-fallback";
+  let source: AccessInfo["source"];
   let warning: string | undefined;
 
-  if (tailscaleUrl) {
-    fullUrl = tailscaleUrl;
-    source = "tailscale";
+  if (publicUrl) {
+    fullUrl = publicUrl;
+    source = "configured";
   } else {
-    const lanIp = getLanIp();
-    fullUrl = `http://${lanIp}:${port}`;
-    source = "lan-fallback";
-    warning = "Tailscale unavailable. Students on isolated campus WiFi may not be able to connect.";
+    // Try Tailscale first when no explicit public URL is configured.
+    const tailscaleUrl = detectTailscaleUrl();
+
+    if (tailscaleUrl) {
+      fullUrl = tailscaleUrl;
+      source = "tailscale";
+    } else {
+      const lanIp = getLanIp();
+      fullUrl = `http://${lanIp}:${port}`;
+      source = "lan-fallback";
+      warning = "Tailscale 不可用。若学生与服务器不在同一网络，可能无法连接。";
+    }
   }
 
   // Generate short URL
